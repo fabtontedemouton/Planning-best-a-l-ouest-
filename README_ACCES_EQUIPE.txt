@@ -33,3 +33,9 @@ CORRECTIF DU 28/11/2026 — MENU PARTICIPANTS
 - Plusieurs membres peuvent être cochés ; le bouton affiche leurs noms et le compteur.
 - Le fonctionnement des invitations reste individuel : créateur accepté automatiquement, chaque invité répond depuis son compte.
 - Ce ZIP contient le projet complet (HTML, CSS, JavaScript, configuration, ressources graphiques, SQL et workflow Android).
+
+CORRECTIF GESTION (à exécuter après le SQL précédent)
+- Exécuter CORRECTIF_GESTION_EQUIPE_ET_CHANTIERS.sql dans Supabase.
+- Chaque membre actif peut retirer un membre de l'équipe (désactivation de son accès, pas suppression Auth).
+- Seul le créateur d'un chantier peut le supprimer.
+- Les couleurs de disponibilité sont mises à jour visuellement immédiatement puis synchronisées.

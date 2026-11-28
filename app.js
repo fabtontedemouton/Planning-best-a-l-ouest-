@@ -287,8 +287,12 @@ async function setDayStatus(choice) {
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const {error}=await db.from('availability').upsert({user_id:me.id,day:selectedDay,status,note},{onConflict:'user_id,day'});
-  if(error)return toast('Disponibilité non enregistrée : '+error.message);
+  const previous=availability.findIndex(a=>a.user_id===me.id&&a.day===selectedDay);
+  const optimistic={user_id:me.id,day:selectedDay,status,note};
+  if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
+  drawCalendar(); // mise à jour visuelle immédiate, sans changer de page
+  const {error}=await db.from('availability').upsert(optimistic,{onConflict:'user_id,day'});
+  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===me.id&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
   $('dayActionMenu').hidden=true;
   toast('Couleur de la journée mise à jour');
   await refresh();
@@ -355,7 +359,9 @@ function renderJobs() {
     const names=ps.filter(p=>p.status==='accepted').map(p=>memberName(p.user_id));
     const c=document.createElement('div');
     c.className='card';
-    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}`;
+    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}${j.created_by===me.id?'<div class="card-actions"><button class="reject delete-job">🗑 SUPPRIMER LE CHANTIER</button></div>':''}`;
+    const del=c.querySelector('.delete-job');
+    if(del)del.onclick=()=>deleteJob(j.id,j.title);
     $('joblist').append(c);
   });
 }
@@ -375,7 +381,22 @@ function renderTeam() {
     seen.add(key);
     return true;
   });
-  $('teamlist').innerHTML=unique.map(m=>`<div class="card team-member-card"><div><h3>✂️ ${esc(m.display_name)} ${m.user_id===me.id?'· MOI':''}</h3><p>Compte actif de l’équipe</p></div></div>`).join('')||'<p class="muted">Aucun membre.</p>';
+  $('teamlist').innerHTML=unique.map(m=>`<div class="card team-member-card"><div><h3>✂️ ${esc(m.display_name)} ${m.user_id===me.id?'· MOI':''}</h3><p>Compte actif de l’équipe</p></div><button class="reject remove-member" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name)}">Retirer</button></div>`).join('')||'<p class="muted">Aucun membre.</p>';
+  document.querySelectorAll('.remove-member').forEach(btn=>btn.onclick=()=>removeMember(btn.dataset.user,btn.dataset.name));
+}
+
+async function deleteJob(id,title) {
+  if(!confirm(`Supprimer définitivement le chantier « ${title} » ?`))return;
+  const {error}=await db.from('jobs').delete().eq('id',id).eq('created_by',me.id);
+  if(error)return toast('Suppression impossible : '+error.message);
+  toast('Chantier supprimé'); await refresh();
+}
+
+async function removeMember(userId,name) {
+  if(!confirm(`Retirer ${name} de l'équipe ? Son accès au planning sera coupé. Les anciennes données de chantier seront conservées.`))return;
+  const {error}=await db.rpc('remove_team_member',{target_user_id:userId});
+  if(error)return toast('Retrait impossible : '+error.message+' — vérifie le SQL de mise à jour.');
+  toast(name+' retiré de l’équipe'); await refresh();
 }
 
 async function answer(id,status) {
