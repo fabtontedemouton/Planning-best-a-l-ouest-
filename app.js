@@ -1,16 +1,9 @@
 
 const C = window.FAB_CONFIG;
-// Compte administrateur : Fabien. Les disponibilités affichées sur le calendrier commun
-// sont celles de Fabien, afin que l'équipe voie immédiatement ses créneaux libres.
-// Résout le véritable UUID du profil Fabien dans team_members.
-// Ne jamais utiliser un ancien UUID fixe : availability.user_id référence team_members.
-let db, me, myProfile=null, isFabienAdmin=false, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
-function fabienUserId() {
-  const found=members.find(x=>(x.display_name||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien');
-  if(found) return found.user_id;
-  if((myProfile?.display_name||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien') return me?.id||myProfile.user_id;
-  return null;
-}
+// MODE ÉQUIPE : aucun compte administrateur ni identifiant Fabien fixe.
+let db, me, myProfile=null, isFabienAdmin=true, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
+let availabilityTargetId=null;
+
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
 let invitesLoadedOnce=false;
 let seenInviteIds=new Set();
@@ -99,7 +92,7 @@ async function init() {
 
     // Ne pas ouvrir automatiquement le planning sur SIGNED_IN.
     // La session anonyme est créée avant la validation du code et du profil.
-    // Le flux loginBtn ouvre le planning une seule fois après claim_fabien_planning_admin.
+    // Le flux loginBtn ouvre le planning une seule fois après validation de connexion.
     db.auth.onAuthStateChange((event)=>{
       if(event==='SIGNED_OUT') {
         me=null;
@@ -219,7 +212,7 @@ function render() {
     pendingCard.setAttribute('aria-label',pending+' invitation(s) à voir');
   }
   const day=dateISO(today());
-  $('statfree').textContent=['available','limited'].includes(dayStatus(fabienUserId(),day))?'1':'0';
+  $('statfree').textContent=['available','limited'].includes(dayStatus(me?.id,day))?'1':'0';
 }
 
 function drawCalendar() {
@@ -260,7 +253,7 @@ function drawCalendar() {
 
     // Le calendrier partagé montre toujours les disponibilités de Fabien,
     // qui sont la référence de planification pour les collègues.
-    const status=dayStatus(fabienUserId(),iso);
+    const status=dayStatus(me?.id,iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -270,7 +263,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,fabienUserId());
+      label.textContent=dayLimitLetter(iso,me?.id);
       el.append(label);
     }
 
@@ -300,7 +293,30 @@ function openDayActions(day) {
     const state=jobConfirmed(j.id)?'CHANTIER CONFIRMÉ':'EN ATTENTE DE RÉPONSES';
     return `<div class="day-job-entry"><b>${esc(j.title)}</b><small>${esc(state)} · proposé par ${esc(memberName(j.created_by))}</small>${accepted.length?`<p>Accepté : ${accepted.map(esc).join(', ')}</p>`:''}${waiting.length?`<p class="pending-text">À confirmer : ${waiting.map(esc).join(', ')}</p>`:''}${declined.length?`<p class="declined-text">Indisponible : ${declined.map(esc).join(', ')}</p>`:''}${j.note?`<p>${esc(j.note)}</p>`:''}</div>`;
   }).join(''):'<p class="muted">Aucun chantier prévu.</p>';
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=!isFabienAdmin;});
+  const teamStatusHtml=members.map(m=>{
+    const st=dayStatus(m.user_id,day);
+    const label=st==='available'?'Disponible':st==='limited'?'Limité '+dayLimitLetter(day,m.user_id):st==='unavailable'?'Indisponible':st==='busy'?'Chantier':'Disponible';
+    return `<div class="team-day-status"><span>${esc(m.display_name)}</span><b>${esc(label)}</b></div>`;
+  }).join('');
+  let teamPanel=$('dayTeamAvailability');
+  if(!teamPanel) {
+    teamPanel=document.createElement('div');
+    teamPanel.id='dayTeamAvailability';
+    $('dayJobsPreview').parentNode.insertBefore(teamPanel,$('dayJobsPreview'));
+  }
+  teamPanel.innerHTML='<b>Disponibilités de l’équipe</b>'+teamStatusHtml;
+  availabilityTargetId=me?.id||null;
+  let targetPicker=$('availabilityTargetPicker');
+  if(!targetPicker) {
+    targetPicker=document.createElement('label');
+    targetPicker.id='availabilityTargetPicker';
+    targetPicker.innerHTML='Modifier les disponibilités de : <select id="availabilityTargetSelect"></select>';
+    teamPanel.append(targetPicker);
+  }
+  const targetSelect=$('availabilityTargetSelect');
+  targetSelect.innerHTML=members.map(m=>`<option value="${esc(m.user_id)}" ${m.user_id===me?.id?'selected':''}>${esc(m.display_name)}</option>`).join('');
+  targetSelect.onchange=()=>{availabilityTargetId=targetSelect.value;};
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
   $('menuToggle').setAttribute('aria-expanded','false');
@@ -308,13 +324,13 @@ function openDayActions(day) {
 
 async function setDayStatus(choice) {
   if(!me?.id)return toast('Connecte-toi pour modifier tes disponibilités.');
-  if(!isFabienAdmin)return toast('Seul Fabien peut modifier les disponibilités du calendrier partagé.');
+  
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const targetUserId=fabienUserId();
-  if(!targetUserId) return toast('Le profil Fabien est introuvable dans l’équipe. Reconnecte-toi avec ton profil Fabien.');
   const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
+  const targetUserId=availabilityTargetId||me.id;
+  if(!members.some(m=>m.user_id===targetUserId)) return toast('Membre introuvable.');
   const optimistic={user_id:targetUserId,day:selectedDay,status,note};
   if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
   drawCalendar(); // mise à jour visuelle immédiate, sans changer de page
@@ -394,9 +410,9 @@ function renderJobs() {
 }
 
 function applyRolePermissions() {
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=!isFabienAdmin;});
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
   const availabilityMenu=document.querySelector('[data-panel="availability"]');
-  if(availabilityMenu) availabilityMenu.hidden=!isFabienAdmin;
+  if(availabilityMenu) availabilityMenu.hidden=false;
 }
 
 function renderTeam() {

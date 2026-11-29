@@ -1,0 +1,15 @@
+MODE ÉQUIPE SANS ADMINISTRATEUR
+
+- Aucun compte Fabien obligatoire ni UUID fixe.
+- Tous les membres connectés voient les disponibilités de toute l'équipe dans le détail de chaque journée.
+- Le calendrier principal affiche le statut du membre connecté.
+- Dans une journée, le sélecteur « Modifier les disponibilités de » permet de choisir le membre dont on modifie le statut.
+- Tous les membres peuvent créer, modifier et supprimer les chantiers, gérer les disponibilités et commentaires.
+- Chaque membre se connecte avec son prénom et son PIN habituel.
+
+INSTALLATION :
+1. Remplacer les fichiers du dépôt GitHub par le contenu de ce ZIP.
+2. Exécuter DROITS_IDENTIQUES_TOUTE_EQUIPE.sql dans Supabase une seule fois.
+3. Reconstruire l'APK.
+
+Les anciennes données ne sont pas supprimées.
