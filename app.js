@@ -3,7 +3,7 @@ const C = window.FAB_CONFIG;
 // Compte administrateur : Fabien. Les disponibilités affichées sur le calendrier commun
 // sont celles de Fabien, afin que l'équipe voie immédiatement ses créneaux libres.
 const FAB_ADMIN_ID = 'bf1668e5-9738-4092-827e-2dd0f731daaf';
-let db, me, myProfile=null, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
+let db, me, myProfile=null, isFabienAdmin=false, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
 let invitesLoadedOnce=false;
 let seenInviteIds=new Set();
@@ -284,7 +284,7 @@ function openDayActions(day) {
     const state=jobConfirmed(j.id)?'CHANTIER CONFIRMÉ':'EN ATTENTE DE RÉPONSES';
     return `<div class="day-job-entry"><b>${esc(j.title)}</b><small>${esc(state)} · proposé par ${esc(memberName(j.created_by))}</small>${accepted.length?`<p>Accepté : ${accepted.map(esc).join(', ')}</p>`:''}${waiting.length?`<p class="pending-text">À confirmer : ${waiting.map(esc).join(', ')}</p>`:''}${declined.length?`<p class="declined-text">Indisponible : ${declined.map(esc).join(', ')}</p>`:''}${j.note?`<p>${esc(j.note)}</p>`:''}</div>`;
   }).join(''):'<p class="muted">Aucun chantier prévu.</p>';
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=me?.id!==FAB_ADMIN_ID;});
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=!isFabienAdmin;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
   $('menuToggle').setAttribute('aria-expanded','false');
@@ -292,16 +292,16 @@ function openDayActions(day) {
 
 async function setDayStatus(choice) {
   if(!me?.id)return toast('Connecte-toi pour modifier tes disponibilités.');
-  if(me.id!==FAB_ADMIN_ID)return toast('Seul Fabien peut modifier les disponibilités du calendrier partagé.');
+  if(!isFabienAdmin)return toast('Seul Fabien peut modifier les disponibilités du calendrier partagé.');
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const previous=availability.findIndex(a=>a.user_id===me.id&&a.day===selectedDay);
-  const optimistic={user_id:me.id,day:selectedDay,status,note};
+  const previous=availability.findIndex(a=>a.user_id===FAB_ADMIN_ID&&a.day===selectedDay);
+  const optimistic={user_id:FAB_ADMIN_ID,day:selectedDay,status,note};
   if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
   drawCalendar(); // mise à jour visuelle immédiate, sans changer de page
   const {error}=await db.from('availability').upsert(optimistic,{onConflict:'user_id,day'});
-  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===me.id&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
+  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===FAB_ADMIN_ID&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
   $('dayActionMenu').hidden=true;
   toast('Couleur de la journée mise à jour');
   await refresh();
@@ -376,9 +376,9 @@ function renderJobs() {
 }
 
 function applyRolePermissions() {
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=me?.id!==FAB_ADMIN_ID;});
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=!isFabienAdmin;});
   const availabilityMenu=document.querySelector('[data-panel="availability"]');
-  if(availabilityMenu) availabilityMenu.hidden=me?.id!==FAB_ADMIN_ID;
+  if(availabilityMenu) availabilityMenu.hidden=!isFabienAdmin;
 }
 
 function renderTeam() {
@@ -453,10 +453,25 @@ $('loginBtn').onclick=async()=>{
     const pinKey='best-ouest-pin:'+uid;
     const savedPin=localStorage.getItem(pinKey);
 
+    // L'accès administrateur est validé par Supabase (jamais par un simple test local).
+    // Le code 1707 est contrôlé côté serveur et fonctionne sur tout téléphone.
+    const wantsFabienAdmin = name.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien';
+    if(wantsFabienAdmin) {
+      const {data:adminGranted,error:adminError}=await db.rpc('claim_fabien_planning_admin',{
+        p_name:name.trim(),
+        p_code:pin
+      });
+      if(adminError) throw adminError;
+      if(adminGranted!==true) throw new Error('Nom ou code administrateur incorrect.');
+      isFabienAdmin=true;
+    } else {
+      isFabienAdmin=false;
+    }
+
     if(profile) {
       if(profile.active===false) throw new Error('Ce compte a été retiré de l’équipe. Contacte Fabien.');
       myProfile=profile;
-      if(savedPin && savedPin!==pin) throw new Error('Code PIN incorrect.');
+      if(savedPin && savedPin!==pin && !isFabienAdmin) throw new Error('Code PIN incorrect.');
       if(!savedPin) localStorage.setItem(pinKey,pin);
       if(!name) throw new Error('Entre ton prénom.');
       if(name !== profile.display_name) {

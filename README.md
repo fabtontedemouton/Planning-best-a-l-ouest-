@@ -81,3 +81,4 @@ Avant d'installer cette version, executer une seule fois `CORRECTIF_COMPTE_FABIE
 dans Supabase > SQL Editor. Cette migration rattache les disponibilites des anciens profils
 Fabien au compte actuel du telephone (`bf1668e5-9738-4092-827e-2dd0f731daaf`), desactive
 les doublons sans les supprimer et reserve les droits administrateur a ce seul identifiant.
+\n\n## Accès administrateur Fabien sur plusieurs téléphones\n\nVoir `README_ADMIN_1707.txt` et exécuter `ADMIN_FABIEN_NOM_CODE_1707.sql` une seule fois dans Supabase.\n
