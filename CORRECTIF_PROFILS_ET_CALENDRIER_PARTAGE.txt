@@ -1,0 +1,18 @@
+CORRECTIF PROFILS ET CALENDRIER PARTAGÉ
+
+1. Un profil n'est plus recréé à chaque retour dans l'application :
+   le bouton Quitter masque l'application mais conserve la session Supabase anonyme.
+   Le même téléphone garde donc le même user_id.
+   Important : une désinstallation ou un effacement des données Android peut
+   supprimer la session locale et provoquer la création d'un nouvel identifiant.
+
+2. Le calendrier affiche une vue commune :
+   chaque jour prend en compte les statuts de tous les membres actifs.
+   Si plusieurs statuts coexistent le même jour, la case utilise plusieurs couleurs.
+   Le détail du jour affiche le statut nominatif de chaque membre.
+
+3. Pour modifier la disponibilité d'un membre, choisir son nom dans
+   « Modifier les disponibilités de » puis choisir la couleur.
+
+Aucun SQL supplémentaire n'est requis si les policies d'équipe ouverte
+et la table availability sont déjà correctement configurées.
