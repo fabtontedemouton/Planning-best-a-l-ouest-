@@ -1,0 +1,15 @@
+PLANNING PARTAGÉ UNIQUE — TOUS LES TÉLÉPHONES
+
+Tous les appareils affichent et modifient exactement le même calendrier.
+La table availability utilise un seul propriétaire technique partagé :
+bf1668e5-9738-4092-827e-2dd0f731daaf
+
+- Tous les jours/couleurs sont lus avec cet identifiant.
+- Tous les boutons de couleur écrivent avec cet identifiant.
+- Le nom ou le compte connecté (Fabien, Sacha, Laurent) ne change pas le calendrier affiché.
+- Les chantiers et commentaires restent partagés comme avant.
+
+Ce UUID est repris de la migration existante CORRECTIF_COMPTE_FABIEN_UNIQUE.sql.
+Il doit exister comme team_members.user_id actif dans Supabase.
+Les policies d'équipe ouverte doivent rester installées.
+Aucun nouveau SQL n'est nécessaire si le profil canonique existe déjà.
