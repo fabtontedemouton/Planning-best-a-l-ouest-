@@ -1,5 +1,8 @@
 
 const C = window.FAB_CONFIG;
+// Compte administrateur : Fabien. Les disponibilités affichées sur le calendrier commun
+// sont celles de Fabien, afin que l'équipe voie immédiatement ses créneaux libres.
+const FAB_ADMIN_ID = 'bf1668e5-9738-4092-827e-2dd0f731daaf';
 let db, me, myProfile=null, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
 let invitesLoadedOnce=false;
@@ -19,7 +22,7 @@ function toast(t) {
 
 function showPanel(id) {
   ['availability','job','requests','team','daynotePanel'].forEach(x=>$(x).hidden=x!==id);
-  const home=!id;
+  const home=!id || id==='calendar';
   const actionSection=document.querySelector('.action-section');
   if(actionSection) actionSection.hidden=!home;
   const upcomingSection=document.querySelector('.upcoming');
@@ -200,7 +203,7 @@ function render() {
     pendingCard.setAttribute('aria-label',pending+' invitation(s) à voir');
   }
   const day=dateISO(today());
-  $('statfree').textContent=['available','limited'].includes(dayStatus(me?.id,day))?'1':'0';
+  $('statfree').textContent=['available','limited'].includes(dayStatus(FAB_ADMIN_ID,day))?'1':'0';
 }
 
 function drawCalendar() {
@@ -239,7 +242,9 @@ function drawCalendar() {
     el.className='day'+(iso===dateISO(today())?' today':'')+(iso===selectedDay?' selected':'');
     el.innerHTML=`<div class="num">${dayNumber}</div>`;
 
-    const status=dayStatus(me?.id,iso);
+    // Le calendrier partagé montre toujours les disponibilités de Fabien,
+    // qui sont la référence de planification pour les collègues.
+    const status=dayStatus(FAB_ADMIN_ID,iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -249,7 +254,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,me?.id);
+      label.textContent=dayLimitLetter(iso,FAB_ADMIN_ID);
       el.append(label);
     }
 
@@ -279,7 +284,7 @@ function openDayActions(day) {
     const state=jobConfirmed(j.id)?'CHANTIER CONFIRMÉ':'EN ATTENTE DE RÉPONSES';
     return `<div class="day-job-entry"><b>${esc(j.title)}</b><small>${esc(state)} · proposé par ${esc(memberName(j.created_by))}</small>${accepted.length?`<p>Accepté : ${accepted.map(esc).join(', ')}</p>`:''}${waiting.length?`<p class="pending-text">À confirmer : ${waiting.map(esc).join(', ')}</p>`:''}${declined.length?`<p class="declined-text">Indisponible : ${declined.map(esc).join(', ')}</p>`:''}${j.note?`<p>${esc(j.note)}</p>`:''}</div>`;
   }).join(''):'<p class="muted">Aucun chantier prévu.</p>';
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=me?.id!==FAB_ADMIN_ID;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
   $('menuToggle').setAttribute('aria-expanded','false');
@@ -287,6 +292,7 @@ function openDayActions(day) {
 
 async function setDayStatus(choice) {
   if(!me?.id)return toast('Connecte-toi pour modifier tes disponibilités.');
+  if(me.id!==FAB_ADMIN_ID)return toast('Seul Fabien peut modifier les disponibilités du calendrier partagé.');
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
@@ -370,9 +376,9 @@ function renderJobs() {
 }
 
 function applyRolePermissions() {
-  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
+  document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=me?.id!==FAB_ADMIN_ID;});
   const availabilityMenu=document.querySelector('[data-panel="availability"]');
-  if(availabilityMenu) availabilityMenu.hidden=false;
+  if(availabilityMenu) availabilityMenu.hidden=me?.id!==FAB_ADMIN_ID;
 }
 
 function renderTeam() {
@@ -500,6 +506,11 @@ document.querySelectorAll('[data-panel]').forEach(b=>{
     showPanel(id);
     $('mainMenu').hidden=true;
     $('menuToggle').setAttribute('aria-expanded','false');
+
+    if(id==='calendar') {
+      $('dayActionMenu').hidden=true;
+      $('weeklabel').scrollIntoView({behavior:'smooth',block:'start'});
+    }
 
     if(id==='availability') {
       $('adate').value=selectedDay||dateISO(today());
