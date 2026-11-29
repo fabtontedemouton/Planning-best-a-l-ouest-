@@ -43,7 +43,7 @@ function dayStatus(uid,day) {
   const confirmed=jobs.some(j=>j.day===day&&j.status!=='cancelled'&&jobConfirmed(j.id)&&participants.some(p=>p.job_id===j.id&&p.user_id===target&&p.status==='accepted'));
   if(confirmed)return 'busy';
   const record=availability.find(a=>a.user_id===target&&a.day===day);
-  return record?.status||'available';
+  return record?.status==='validated'?'busy':(record?.status||'available');
 }
 
 function dayLimitLetter(day,uid) {
@@ -362,7 +362,7 @@ function renderJobs() {
     const names=ps.filter(p=>p.status==='accepted').map(p=>memberName(p.user_id));
     const c=document.createElement('div');
     c.className='card';
-    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p><b>${jobConfirmed(j.id)?'🔵 CONFIRMÉ':'🟡 EN ATTENTE DES RÉPONSES'}</b></p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}${j.created_by===me.id?'<div class="card-actions"><button class="reject delete-job">🗑 SUPPRIMER LE CHANTIER</button></div>':''}`;
+    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p><b>${jobConfirmed(j.id)?'🔵 CONFIRMÉ':'🟡 EN ATTENTE DES RÉPONSES'}</b></p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}<div class="card-actions"><button class="reject delete-job">🗑 SUPPRIMER LE CHANTIER</button></div>`;
     const del=c.querySelector('.delete-job');
     if(del)del.onclick=()=>deleteJob(j.id,j.title);
     $('joblist').append(c);
@@ -384,7 +384,7 @@ function renderTeam() {
 
 async function deleteJob(id,title) {
   if(!confirm(`Supprimer définitivement le chantier « ${title} » ?`))return;
-  const {error}=await db.from('jobs').delete().eq('id',id).eq('created_by',me.id);
+  const {error}=await db.from('jobs').delete().eq('id',id);
   if(error)return toast('Suppression impossible : '+error.message);
   toast('Chantier supprimé'); await refresh();
 }
