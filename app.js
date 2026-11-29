@@ -462,25 +462,15 @@ $('loginBtn').onclick=async()=>{
     const pinKey='best-ouest-pin:'+uid;
     const savedPin=localStorage.getItem(pinKey);
 
-    // L'accès administrateur est validé par Supabase (jamais par un simple test local).
-    // Le code 1707 est contrôlé côté serveur et fonctionne sur tout téléphone.
-    const wantsFabienAdmin = name.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien';
-    if(wantsFabienAdmin) {
-      const {data:adminGranted,error:adminError}=await db.rpc('claim_fabien_planning_admin',{
-        p_name:name.trim(),
-        p_code:pin
-      });
-      if(adminError) throw adminError;
-      if(adminGranted!==true) throw new Error('Nom ou code administrateur incorrect.');
-      isFabienAdmin=true;
-    } else {
-      isFabienAdmin=false;
-    }
+    // MODE ÉQUIPE OUVERTE : tout membre connecté dispose des commandes de gestion.
+    // Les protections de données sont appliquées par les policies Supabase
+    // limitées au rôle authenticated (sessions de l'application).
+    isFabienAdmin=true;
 
     if(profile) {
       if(profile.active===false) throw new Error('Ce compte a été retiré de l’équipe. Contacte Fabien.');
       myProfile=profile;
-      if(savedPin && savedPin!==pin && !isFabienAdmin) throw new Error('Code PIN incorrect.');
+      if(savedPin && savedPin!==pin) throw new Error('Code PIN incorrect.');
       if(!savedPin) localStorage.setItem(pinKey,pin);
       if(!name) throw new Error('Entre ton prénom.');
       if(name !== profile.display_name) {

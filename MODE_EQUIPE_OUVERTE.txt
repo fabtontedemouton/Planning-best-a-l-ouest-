@@ -1,0 +1,20 @@
+MODE ÉQUIPE OUVERTE — LES BEST À L'OUEST
+
+1) Dans Supabase > SQL Editor, exécuter UNE SEULE FOIS :
+   OUVRIR_TOUTE_LEQUIPE_SUPABASE.sql
+
+2) Remplacer le contenu du dépôt GitHub par le contenu de ce ZIP et reconstruire l'APK.
+
+Résultat :
+- Tous les membres connectés voient les profils, disponibilités, chantiers,
+  invitations et commentaires.
+- Tous les membres connectés peuvent créer, modifier et supprimer les données.
+- Tous voient les commandes de gestion dans l'application.
+- Il n'y a plus de distinction administrateur Fabien / membre pour l'interface.
+
+Sécurité :
+- Les policies s'appliquent au rôle Supabase authenticated, pas à anon.
+- L'application utilise une session Supabase anonyme, qui est néanmoins
+  authentifiée côté Supabase.
+- Toute personne qui peut utiliser l'application peut gérer les données.
+- Ne pas utiliser ce mode si les données doivent rester protégées entre équipes.
