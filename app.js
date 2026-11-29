@@ -2,9 +2,7 @@
 const C = window.FAB_CONFIG;
 // MODE ÉQUIPE : aucun compte administrateur ni identifiant Fabien fixe.
 let db, me, myProfile=null, isFabienAdmin=true, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
-// Une seule source de disponibilités pour toute l'équipe.
-const SHARED_CALENDAR_USER_ID='bf1668e5-9738-4092-827e-2dd0f731daaf';
-let availabilityTargetId=null;
+// Calendrier commun : une seule ligne par date, sans propriétaire ni compte central.
 
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
 let invitesLoadedOnce=false;
@@ -44,15 +42,16 @@ function jobConfirmed(jobId) {
 }
 
 function dayStatus(uid,day) {
-  const target=uid||me?.id;
-  const confirmed=jobs.some(j=>j.day===day&&j.status!=='cancelled'&&jobConfirmed(j.id)&&participants.some(p=>p.job_id===j.id&&p.user_id===target&&p.status==='accepted'));
+  // uid est conservé dans la signature pour compatibilité avec les anciens appels,
+  // mais le statut du calendrier est désormais identique pour toute l'équipe.
+  const confirmed=jobs.some(j=>j.day===day&&j.status!=='cancelled'&&jobConfirmed(j.id));
   if(confirmed)return 'busy';
-  const record=availability.find(a=>a.user_id===target&&a.day===day);
+  const record=availability.find(a=>a.day===day);
   return record?.status==='validated'?'busy':(record?.status||'available');
 }
 
 function dayLimitLetter(day,uid) {
-  const record=availability.find(a=>a.user_id===(uid||me?.id)&&a.day===day);
+  const record=availability.find(a=>a.day===day);
   const value=(record?.note||'').trim().toUpperCase();
   return value==='S'?'S':'M';
 }
@@ -142,13 +141,13 @@ async function refresh() {
 
   const [m,a,j,p,n]=await Promise.all([
     db.from('team_members').select('*').order('display_name'),
-    db.from('availability').select('*').gte('day',from).lte('day',dateISO(to)),
+    db.from('shared_calendar_days').select('*').gte('day',from).lte('day',dateISO(to)),
     db.from('jobs').select('*').gte('day',from).lte('day',dateISO(to)).order('day'),
     db.from('job_participants').select('*'),
     db.from('day_notes').select('*').gte('day',from).lte('day',dateISO(to))
   ]);
 
-  for(const [name,res] of [['équipe',m],['disponibilités',a],['chantiers',j],['participants',p],['commentaires',n]]) {
+  for(const [name,res] of [['équipe',m],['calendrier partagé',a],['chantiers',j],['participants',p],['commentaires',n]]) {
     if(res.error) {
       toast('Erreur '+name+': '+res.error.message);
       return;
@@ -156,10 +155,6 @@ async function refresh() {
   }
 
   members=(m.data||[]).filter(x=>x.active!==false);
-  if(!members.some(x=>x.user_id===SHARED_CALENDAR_USER_ID)) {
-    toast('Le profil central Fabien ('+SHARED_CALENDAR_USER_ID+') est absent ou inactif dans Supabase. Le planning commun ne peut pas être chargé.');
-    return;
-  }
   availability=a.data||[];
   jobs=j.data||[];
   participants=p.data||[];
@@ -190,7 +185,7 @@ function subscribeRealtime() {
 
   channel=db.channel('fab-planning-live')
     .on('postgres_changes',{event:'*',schema:'public',table:'team_members'},()=>refresh())
-    .on('postgres_changes',{event:'*',schema:'public',table:'availability'},()=>refresh())
+    .on('postgres_changes',{event:'*',schema:'public',table:'shared_calendar_days'},()=>refresh())
     .on('postgres_changes',{event:'*',schema:'public',table:'jobs'},()=>refresh())
     .on('postgres_changes',{event:'*',schema:'public',table:'job_participants'},()=>refresh())
     .on('postgres_changes',{event:'*',schema:'public',table:'day_notes'},()=>refresh())
@@ -218,7 +213,7 @@ function render() {
     pendingCard.setAttribute('aria-label',pending+' invitation(s) à voir');
   }
   const day=dateISO(today());
-  $('statfree').textContent=['available','limited'].includes(dayStatus(SHARED_CALENDAR_USER_ID,day))?'1':'0';
+  $('statfree').textContent=['available','limited'].includes(dayStatus(null,day))?'1':'0';
 }
 
 function drawCalendar() {
@@ -258,7 +253,7 @@ function drawCalendar() {
     el.innerHTML=`<div class="num">${dayNumber}</div>`;
 
     // Planning personnel de Fabien : une seule couleur par jour, sans compteur d'équipe.
-    const status=dayStatus(SHARED_CALENDAR_USER_ID,iso);
+    const status=dayStatus(null,iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -268,7 +263,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,SHARED_CALENDAR_USER_ID);
+      label.textContent=dayLimitLetter(iso);
       el.append(label);
     }
 
@@ -298,7 +293,6 @@ function openDayActions(day) {
     const state=jobConfirmed(j.id)?'CHANTIER CONFIRMÉ':'EN ATTENTE DE RÉPONSES';
     return `<div class="day-job-entry"><b>${esc(j.title)}</b><small>${esc(state)} · proposé par ${esc(memberName(j.created_by))}</small>${accepted.length?`<p>Accepté : ${accepted.map(esc).join(', ')}</p>`:''}${waiting.length?`<p class="pending-text">À confirmer : ${waiting.map(esc).join(', ')}</p>`:''}${declined.length?`<p class="declined-text">Indisponible : ${declined.map(esc).join(', ')}</p>`:''}${j.note?`<p>${esc(j.note)}</p>`:''}</div>`;
   }).join(''):'<p class="muted">Aucun chantier prévu.</p>';
-  availabilityTargetId=me?.id||null;
   document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
@@ -306,21 +300,19 @@ function openDayActions(day) {
 }
 
 async function setDayStatus(choice) {
-  if(!me?.id)return toast('Connecte-toi pour modifier tes disponibilités.');
-  
+  if(!me?.id)return toast('Connecte-toi pour modifier le calendrier partagé.');
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const targetUserId=SHARED_CALENDAR_USER_ID;
-  const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
-  if(!members.some(m=>m.user_id===targetUserId)) return toast('Profil central Fabien absent dans Supabase. Il faut rattacher le bon compte Fabien avant de modifier le planning.');
-  const optimistic={user_id:targetUserId,day:selectedDay,status,note};
-  if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
-  drawCalendar(); // mise à jour visuelle immédiate, sans changer de page
-  const {error}=await db.from('availability').upsert(optimistic,{onConflict:'user_id,day'});
-  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===targetUserId&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
+  const previous=availability.find(a=>a.day===selectedDay);
+  const optimistic={day:selectedDay,status,note,updated_by:me.id,updated_at:new Date().toISOString()};
+  availability=availability.filter(a=>a.day!==selectedDay);
+  availability.push(optimistic);
+  drawCalendar();
+  const {error}=await db.from('shared_calendar_days').upsert(optimistic,{onConflict:'day'});
+  if(error){ await refresh(); return toast('Calendrier non enregistré : '+error.message); }
   $('dayActionMenu').hidden=true;
-  toast('Couleur de la journée mise à jour');
+  toast('Calendrier commun mis à jour pour toute l’équipe');
   await refresh();
 }
 
@@ -560,15 +552,15 @@ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showPanel(''))
 
 $('astatus').onchange=()=>{$('limitLabel').hidden=$('astatus').value!=='limited';};
 $('saveA').onclick=async()=>{
-  if(!me?.id)return toast('Connecte-toi pour enregistrer tes disponibilités.');
+  if(!me?.id)return toast('Connecte-toi pour modifier le calendrier partagé.');
   const day=$('adate').value;
   if(!day)return toast('Choisis une date');
   const status=$('astatus').value;
   const note=status==='limited'?$('limitPeriod').value:'';
-  const {error}=await db.from('availability').upsert({user_id:me.id,day,status,note},{onConflict:'user_id,day'});
+  const {error}=await db.from('shared_calendar_days').upsert({day,status,note,updated_by:me.id,updated_at:new Date().toISOString()},{onConflict:'day'});
   if(error)toast('Disponibilité non enregistrée : '+error.message);
   else {
-    toast('Disponibilité enregistrée');
+    toast('Calendrier commun mis à jour pour toute l’équipe');
     showPanel('');
     await refresh();
   }
