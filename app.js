@@ -90,14 +90,16 @@ async function init() {
       }
     }
 
-    // L'ouverture du planning est déclenchée uniquement après la validation
-    // du profil et du PIN dans le bouton de connexion. Ne pas appeler enter()
-    // automatiquement sur SIGNED_IN : signInAnonymously() déclenche cet
-    // événement AVANT la création du profil team_members sur un nouveau téléphone.
-    // L'ancien listener lançait refresh() trop tôt, voyait un profil absent,
-    // puis déconnectait l'utilisateur pendant que le profil était créé.
-    db.auth.onAuthStateChange((event,s)=>{
-      if(event==='SIGNED_OUT') location.reload();
+    // IMPORTANT : ne pas ouvrir le planning automatiquement sur SIGNED_IN.
+    // signInAnonymously() déclenche SIGNED_IN avant que le bouton de connexion
+    // ait fini de vérifier le code administrateur et de créer team_members.
+    // L'ouverture est faite une seule fois par le flux loginBtn après ces étapes.
+    db.auth.onAuthStateChange((event)=>{
+      if(event==='SIGNED_OUT') {
+        me=null;
+        myProfile=null;
+        isFabienAdmin=false;
+      }
     });
   } catch(e) {
     $('msg').textContent='Erreur de démarrage : '+(e.message||e);
@@ -468,6 +470,9 @@ $('loginBtn').onclick=async()=>{
       });
       if(adminError) throw adminError;
       if(adminGranted!==true) throw new Error('Nom ou code administrateur incorrect.');
+      const {data:roleConfirmed,error:roleError}=await db.rpc('is_fabien_planning_admin');
+      if(roleError) throw roleError;
+      if(roleConfirmed!==true) throw new Error('Le code a été accepté mais Supabase ne confirme pas encore les droits administrateur. Recharge les schémas Supabase puis réessaie.');
       isFabienAdmin=true;
     } else {
       isFabienAdmin=false;
@@ -507,6 +512,8 @@ $('loginBtn').onclick=async()=>{
 
 $('logout').onclick=async()=>{
   isFabienAdmin=false;
+  me=null;
+  myProfile=null;
   await db.auth.signOut();
   $('app').hidden=true;
   $('login').hidden=false;
