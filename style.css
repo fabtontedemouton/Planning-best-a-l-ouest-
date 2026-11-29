@@ -122,3 +122,7 @@ textarea{width:100%;margin-top:7px;border:1px solid var(--line);background:#101a
 /* Calendrier commun : les jours où l'équipe a plusieurs statuts sont affichés en mosaïque. */
 .day.focus-mixed{background:linear-gradient(135deg,#286b35 0%,#b68a16 35%,#8f302c 70%,#245f9c 100%);border:2px solid #b8d86a;color:#fff}
 .day-team-summary{font-size:9px;font-weight:900;text-align:center;line-height:1.05;margin-top:5px;color:#fff;text-shadow:0 1px 2px #000}
+
+/* Jours partagés : plusieurs couleurs si les membres ont des statuts différents. */
+.day.focus-mixed{background:linear-gradient(135deg,#286b35 0%,#b68a16 35%,#8f302c 70%,#245f9c 100%);border:2px solid #b8d86a;color:#fff}
+.day-team-summary{font-size:9px;font-weight:900;text-align:center;line-height:1.05;margin-top:5px;color:#fff;text-shadow:0 1px 2px #000}

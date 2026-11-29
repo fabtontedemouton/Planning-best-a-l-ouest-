@@ -251,19 +251,39 @@ function drawCalendar() {
     el.className='day'+(iso===dateISO(today())?' today':'')+(iso===selectedDay?' selected':'');
     el.innerHTML=`<div class="num">${dayNumber}</div>`;
 
-    // Le calendrier partagé montre toujours les disponibilités de Fabien,
-    // qui sont la référence de planification pour les collègues.
-    const status=dayStatus(availabilityTargetId||me?.id,iso);
-    el.classList.add('focus-'+status);
-    if(status==='busy') {
+    // Calendrier commun : les statuts de tous les membres sont représentés.
+    const colors={available:'#286b35',limited:'#b68a16',unavailable:'#8f302c',busy:'#245f9c'};
+    const teamDay=members.map(member=>({member,status:dayStatus(member.user_id,iso)}));
+    const distinct=[...new Set(teamDay.map(x=>x.status))];
+    if(distinct.length<=1) {
+      el.classList.add('focus-'+(distinct[0]||'available'));
+    } else {
+      el.classList.add('focus-mixed');
+      const segments=teamDay.map((x,index)=>{
+        const start=Math.round(index/teamDay.length*100);
+        const end=Math.round((index+1)/teamDay.length*100);
+        return `${colors[x.status]||colors.available} ${start}% ${end}%`;
+      });
+      el.style.background=`linear-gradient(135deg,${segments.join(',')})`;
+      el.style.borderColor='#b8d86a';
+      el.style.color='#fff';
+    }
+    const changed=teamDay.filter(x=>x.status!=='available');
+    if(changed.length) {
+      const badge=document.createElement('div');
+      badge.className='day-team-summary';
+      badge.textContent=changed.length+'/'+teamDay.length;
+      el.append(badge);
+    }
+    if(distinct.length===1 && distinct[0]==='busy') {
       const label=document.createElement('div');
       label.className='day-participants';
       label.textContent=acceptedNames(iso).join(', ')||'CHANTIER';
       el.append(label);
-    } else if(status==='limited') {
+    } else if(distinct.length===1 && distinct[0]==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,availabilityTargetId||me?.id);
+      label.textContent=teamDay.map(x=>dayLimitLetter(iso,x.member.user_id)).join('/');
       el.append(label);
     }
 
@@ -524,11 +544,12 @@ $('loginBtn').onclick=async()=>{
   }
 };
 
-$('logout').onclick=async()=>{
-  isFabienAdmin=false;
+$('logout').onclick=()=>{
+  // Conserver la session anonyme persistante sur ce téléphone.
+  // Ne pas faire signOut : cela génère un nouvel auth.uid et un profil doublon.
+  isFabienAdmin=true;
   me=null;
   myProfile=null;
-  await db.auth.signOut();
   $('app').hidden=true;
   $('login').hidden=false;
   $('logout').hidden=true;

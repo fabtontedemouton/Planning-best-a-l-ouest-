@@ -1,0 +1,24 @@
+CORRECTIF PROFILS ET SYNCHRONISATION
+
+1) Le bouton Quitter masque l'application mais conserve la session anonyme
+   persistante du téléphone. Cela évite de créer un nouvel auth.uid et un
+   nouveau profil à chaque sortie/reconnexion sur CE téléphone.
+2) Le calendrier montre désormais les statuts de tous les membres actifs.
+   Les jours où plusieurs statuts coexistent sont affichés en mosaïque.
+3) Le détail de chaque journée conserve la liste des statuts nominatifs.
+4) Le SQL ACTIVER_SYNCHRONISATION_TEMPS_REEL.sql active les événements
+   Supabase Realtime sur les cinq tables utilisées par le planning.
+
+INSTALLATION :
+- Remplacer les fichiers GitHub par le contenu de ce ZIP.
+- Exécuter ACTIVER_SYNCHRONISATION_TEMPS_REEL.sql dans Supabase.
+- Garder le SQL des droits d'équipe ouverte déjà installé.
+- Reconstruire l'APK.
+
+IMPORTANT :
+- Les doublons déjà présents ne sont pas supprimés.
+- Une désinstallation ou un effacement des données de l'application peut
+  supprimer la session anonyme locale.
+- Un profil anonyme ne peut pas être partagé automatiquement entre deux
+  téléphones : pour cela il faudra un compte commun par membre (authentification
+  réelle) ou une migration vers une identité membre indépendante de l'appareil.
