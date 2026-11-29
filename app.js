@@ -2,6 +2,8 @@
 const C = window.FAB_CONFIG;
 // MODE ÉQUIPE : aucun compte administrateur ni identifiant Fabien fixe.
 let db, me, myProfile=null, isFabienAdmin=true, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
+// Une seule source de disponibilités pour toute l'équipe.
+const SHARED_CALENDAR_USER_ID='bf1668e5-9738-4092-827e-2dd0f731daaf';
 let availabilityTargetId=null;
 
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
@@ -154,6 +156,10 @@ async function refresh() {
   }
 
   members=(m.data||[]).filter(x=>x.active!==false);
+  if(!members.some(x=>x.user_id===SHARED_CALENDAR_USER_ID)) {
+    toast('Le profil central Fabien ('+SHARED_CALENDAR_USER_ID+') est absent ou inactif dans Supabase. Le planning commun ne peut pas être chargé.');
+    return;
+  }
   availability=a.data||[];
   jobs=j.data||[];
   participants=p.data||[];
@@ -212,7 +218,7 @@ function render() {
     pendingCard.setAttribute('aria-label',pending+' invitation(s) à voir');
   }
   const day=dateISO(today());
-  $('statfree').textContent=['available','limited'].includes(dayStatus(me?.id,day))?'1':'0';
+  $('statfree').textContent=['available','limited'].includes(dayStatus(SHARED_CALENDAR_USER_ID,day))?'1':'0';
 }
 
 function drawCalendar() {
@@ -252,7 +258,7 @@ function drawCalendar() {
     el.innerHTML=`<div class="num">${dayNumber}</div>`;
 
     // Planning personnel de Fabien : une seule couleur par jour, sans compteur d'équipe.
-    const status=dayStatus(me?.id,iso);
+    const status=dayStatus(SHARED_CALENDAR_USER_ID,iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -262,7 +268,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,me?.id);
+      label.textContent=dayLimitLetter(iso,SHARED_CALENDAR_USER_ID);
       el.append(label);
     }
 
@@ -305,9 +311,9 @@ async function setDayStatus(choice) {
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const targetUserId=me.id;
+  const targetUserId=SHARED_CALENDAR_USER_ID;
   const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
-  if(!members.some(m=>m.user_id===targetUserId)) return toast('Membre introuvable.');
+  if(!members.some(m=>m.user_id===targetUserId)) return toast('Profil central Fabien absent dans Supabase. Il faut rattacher le bon compte Fabien avant de modifier le planning.');
   const optimistic={user_id:targetUserId,day:selectedDay,status,note};
   if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
   drawCalendar(); // mise à jour visuelle immédiate, sans changer de page

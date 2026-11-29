@@ -1,0 +1,17 @@
+CALENDRIER COMMUN SANS COMPTE CENTRAL
+
+Le calendrier partagé ne dépend plus d'un profil ou d'un UUID de membre.
+Les disponibilités sont stockées dans public.shared_calendar_days :
+- une seule ligne par date (clé primaire day)
+- tous les membres authentifiés peuvent lire et modifier toutes les dates
+- les mises à jour temps réel écoutent cette table
+- les profils restent utilisés uniquement pour les invitations et les auteurs de chantiers
+
+INSTALLATION :
+1. Remplacer les fichiers du dépôt GitHub par le contenu de ce ZIP.
+2. Dans Supabase > SQL Editor, exécuter CALENDRIER_PARTAGE_SANS_COMPTE.sql.
+3. Reconstruire l'APK et installer la même version sur tous les téléphones.
+
+Aucune ligne Fabien n'est à créer. Aucun compte central n'est nécessaire.
+Les anciennes données availability ne sont pas supprimées, mais la nouvelle version
+lit/écrit dans shared_calendar_days.
