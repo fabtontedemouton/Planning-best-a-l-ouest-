@@ -1,0 +1,13 @@
+CORRECTIF EQUIPE / INVITATIONS
+
+Corrections apportees dans app.js :
+- Initialisation de invitesLoadedOnce et seenInviteIds avant le premier refresh, ce qui supprime l'erreur « invitesLoadedOnce is not defined ».
+- L'ecran Equipe affiche tous les profils actifs. Il ne masque plus les membres qui ont le meme prenom.
+- La couleur chantier (bleu) n'apparait sur le calendrier que lorsque tous les participants du chantier ont accepte. Tant qu'une invitation est en attente, le chantier reste en attente.
+- La liste « Les prochains chantiers » affiche le statut CONFIRME ou EN ATTENTE DES REPONSES.
+
+Les invitations sont toujours creees avec le statut invited pour chaque personne selectionnee. Le createur est accepted. Chaque invite doit repondre depuis son propre compte.
+
+INSTALLATION : remplacer les fichiers du projet par ceux de cette archive puis reconstruire l'APK. Aucune migration SQL n'est necessaire pour ces corrections de code. Ne pas reinitialiser Supabase.
+
+IMPORTANT : l'envoi d'une invitation dans l'application cree une demande visible dans « Demandes à voir » apres synchronisation. Cette version ne met pas en place de notification push Android.

@@ -1,6 +1,9 @@
 
 const C = window.FAB_CONFIG;
 let db, me, myProfile=null, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
+// Suivi des invitations déjà vues : initialisé avant le premier refresh().
+let invitesLoadedOnce=false;
+let seenInviteIds=new Set();
 
 const $ = id => document.getElementById(id);
 const dateISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -37,7 +40,7 @@ function jobConfirmed(jobId) {
 
 function dayStatus(uid,day) {
   const target=uid||me?.id;
-  const confirmed=jobs.some(j=>j.day===day&&j.status!=='cancelled'&&participants.some(p=>p.job_id===j.id&&p.user_id===target&&p.status==='accepted'));
+  const confirmed=jobs.some(j=>j.day===day&&j.status!=='cancelled'&&jobConfirmed(j.id)&&participants.some(p=>p.job_id===j.id&&p.user_id===target&&p.status==='accepted'));
   if(confirmed)return 'busy';
   const record=availability.find(a=>a.user_id===target&&a.day===day);
   return record?.status||'available';
@@ -359,7 +362,7 @@ function renderJobs() {
     const names=ps.filter(p=>p.status==='accepted').map(p=>memberName(p.user_id));
     const c=document.createElement('div');
     c.className='card';
-    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}${j.created_by===me.id?'<div class="card-actions"><button class="reject delete-job">🗑 SUPPRIMER LE CHANTIER</button></div>':''}`;
+    c.innerHTML=`<h3>🐑 ${esc(j.title)}</h3><p>${esc(j.day)}</p><p><b>${jobConfirmed(j.id)?'🔵 CONFIRMÉ':'🟡 EN ATTENTE DES RÉPONSES'}</b></p><p>✂️ ${names.map(esc).join(' · ')||'En attente des réponses'}</p>${j.note?`<p>📝 ${esc(j.note)}</p>`:''}${j.created_by===me.id?'<div class="card-actions"><button class="reject delete-job">🗑 SUPPRIMER LE CHANTIER</button></div>':''}`;
     const del=c.querySelector('.delete-job');
     if(del)del.onclick=()=>deleteJob(j.id,j.title);
     $('joblist').append(c);
@@ -373,15 +376,9 @@ function applyRolePermissions() {
 }
 
 function renderTeam() {
+  // Ne jamais dédupliquer sur le prénom : deux membres peuvent avoir le même nom.
   const ordered=[...members].sort((a,b)=>(a.user_id===me.id?-1:0)-(b.user_id===me.id?-1:0));
-  const seen=new Set();
-  const unique=ordered.filter(m=>{
-    const key=(m.display_name||'').trim().toLocaleLowerCase('fr-FR');
-    if(!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  $('teamlist').innerHTML=unique.map(m=>`<div class="card team-member-card"><div><h3>✂️ ${esc(m.display_name)} ${m.user_id===me.id?'· MOI':''}</h3><p>Compte actif de l’équipe</p></div><button class="reject remove-member" data-user="${esc(m.user_id)}" data-name="${esc(m.display_name)}">Retirer</button></div>`).join('')||'<p class="muted">Aucun membre.</p>';
+  $('teamlist').innerHTML=ordered.map(m=>`<div class="card team-member-card"><div><h3>✂️ ${esc(m.display_name)} ${m.user_id===me.id?'· MOI':''}</h3><p>Compte actif de l’équipe</p></div>${m.user_id===me.id?'':'<button class="reject remove-member" data-user="'+esc(m.user_id)+'" data-name="'+esc(m.display_name)+'">Retirer</button>'}</div>`).join('')||'<p class="muted">Aucun membre.</p>';
   document.querySelectorAll('.remove-member').forEach(btn=>btn.onclick=()=>removeMember(btn.dataset.user,btn.dataset.name));
 }
 
