@@ -1,0 +1,11 @@
+PLANNING PERSONNEL SIMPLIFIÉ
+
+- Une journée affiche une seule couleur correspondant à Fabien.
+- Suppression du compteur 1/2, 2/2 et des mosaïques multi-couleurs.
+- Suppression du bloc « Disponibilités de l'équipe » dans la fenêtre du jour.
+- Suppression du sélecteur « Modifier les disponibilités de ».
+- Les boutons de couleur modifient uniquement le planning du compte connecté.
+- Les chantiers et invitations restent partagés avec l'équipe.
+
+Installation : remplacer les fichiers GitHub par le contenu de ce ZIP, puis reconstruire l'APK.
+Aucun SQL supplémentaire.

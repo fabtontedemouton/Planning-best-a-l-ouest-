@@ -251,39 +251,18 @@ function drawCalendar() {
     el.className='day'+(iso===dateISO(today())?' today':'')+(iso===selectedDay?' selected':'');
     el.innerHTML=`<div class="num">${dayNumber}</div>`;
 
-    // Calendrier commun : les statuts de tous les membres sont représentés.
-    const colors={available:'#286b35',limited:'#b68a16',unavailable:'#8f302c',busy:'#245f9c'};
-    const teamDay=members.map(member=>({member,status:dayStatus(member.user_id,iso)}));
-    const distinct=[...new Set(teamDay.map(x=>x.status))];
-    if(distinct.length<=1) {
-      el.classList.add('focus-'+(distinct[0]||'available'));
-    } else {
-      el.classList.add('focus-mixed');
-      const segments=teamDay.map((x,index)=>{
-        const start=Math.round(index/teamDay.length*100);
-        const end=Math.round((index+1)/teamDay.length*100);
-        return `${colors[x.status]||colors.available} ${start}% ${end}%`;
-      });
-      el.style.background=`linear-gradient(135deg,${segments.join(',')})`;
-      el.style.borderColor='#b8d86a';
-      el.style.color='#fff';
-    }
-    const changed=teamDay.filter(x=>x.status!=='available');
-    if(changed.length) {
-      const badge=document.createElement('div');
-      badge.className='day-team-summary';
-      badge.textContent=changed.length+'/'+teamDay.length;
-      el.append(badge);
-    }
-    if(distinct.length===1 && distinct[0]==='busy') {
+    // Planning personnel de Fabien : une seule couleur par jour, sans compteur d'équipe.
+    const status=dayStatus(me?.id,iso);
+    el.classList.add('focus-'+status);
+    if(status==='busy') {
       const label=document.createElement('div');
       label.className='day-participants';
       label.textContent=acceptedNames(iso).join(', ')||'CHANTIER';
       el.append(label);
-    } else if(distinct.length===1 && distinct[0]==='limited') {
+    } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=teamDay.map(x=>dayLimitLetter(iso,x.member.user_id)).join('/');
+      label.textContent=dayLimitLetter(iso,me?.id);
       el.append(label);
     }
 
@@ -313,29 +292,7 @@ function openDayActions(day) {
     const state=jobConfirmed(j.id)?'CHANTIER CONFIRMÉ':'EN ATTENTE DE RÉPONSES';
     return `<div class="day-job-entry"><b>${esc(j.title)}</b><small>${esc(state)} · proposé par ${esc(memberName(j.created_by))}</small>${accepted.length?`<p>Accepté : ${accepted.map(esc).join(', ')}</p>`:''}${waiting.length?`<p class="pending-text">À confirmer : ${waiting.map(esc).join(', ')}</p>`:''}${declined.length?`<p class="declined-text">Indisponible : ${declined.map(esc).join(', ')}</p>`:''}${j.note?`<p>${esc(j.note)}</p>`:''}</div>`;
   }).join(''):'<p class="muted">Aucun chantier prévu.</p>';
-  const teamStatusHtml=members.map(m=>{
-    const st=dayStatus(m.user_id,day);
-    const label=st==='available'?'Disponible':st==='limited'?'Limité '+dayLimitLetter(day,m.user_id):st==='unavailable'?'Indisponible':st==='busy'?'Chantier':'Disponible';
-    return `<div class="team-day-status"><span>${esc(m.display_name)}</span><b>${esc(label)}</b></div>`;
-  }).join('');
-  let teamPanel=$('dayTeamAvailability');
-  if(!teamPanel) {
-    teamPanel=document.createElement('div');
-    teamPanel.id='dayTeamAvailability';
-    $('dayJobsPreview').parentNode.insertBefore(teamPanel,$('dayJobsPreview'));
-  }
-  teamPanel.innerHTML='<b>Disponibilités de l’équipe</b>'+teamStatusHtml;
   availabilityTargetId=me?.id||null;
-  let targetPicker=$('availabilityTargetPicker');
-  if(!targetPicker) {
-    targetPicker=document.createElement('label');
-    targetPicker.id='availabilityTargetPicker';
-    targetPicker.innerHTML='Modifier les disponibilités de : <select id="availabilityTargetSelect"></select>';
-    teamPanel.append(targetPicker);
-  }
-  const targetSelect=$('availabilityTargetSelect');
-  targetSelect.innerHTML=members.map(m=>`<option value="${esc(m.user_id)}" ${m.user_id===me?.id?'selected':''}>${esc(m.display_name)}</option>`).join('');
-  targetSelect.onchange=()=>{availabilityTargetId=targetSelect.value;drawCalendar();};
   document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
@@ -348,7 +305,7 @@ async function setDayStatus(choice) {
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const targetUserId=availabilityTargetId||me.id;
+  const targetUserId=me.id;
   const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
   if(!members.some(m=>m.user_id===targetUserId)) return toast('Membre introuvable.');
   const optimistic={user_id:targetUserId,day:selectedDay,status,note};
