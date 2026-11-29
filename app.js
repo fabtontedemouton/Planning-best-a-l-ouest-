@@ -90,9 +90,14 @@ async function init() {
       }
     }
 
+    // L'ouverture du planning est déclenchée uniquement après la validation
+    // du profil et du PIN dans le bouton de connexion. Ne pas appeler enter()
+    // automatiquement sur SIGNED_IN : signInAnonymously() déclenche cet
+    // événement AVANT la création du profil team_members sur un nouveau téléphone.
+    // L'ancien listener lançait refresh() trop tôt, voyait un profil absent,
+    // puis déconnectait l'utilisateur pendant que le profil était créé.
     db.auth.onAuthStateChange((event,s)=>{
-      if(s && event==='SIGNED_IN') setTimeout(()=>enter(s.user),0);
-      else if(event==='SIGNED_OUT') location.reload();
+      if(event==='SIGNED_OUT') location.reload();
     });
   } catch(e) {
     $('msg').textContent='Erreur de démarrage : '+(e.message||e);
@@ -500,7 +505,9 @@ $('loginBtn').onclick=async()=>{
   }
 };
 
-$('logout').onclick=()=>{
+$('logout').onclick=async()=>{
+  isFabienAdmin=false;
+  await db.auth.signOut();
   $('app').hidden=true;
   $('login').hidden=false;
   $('logout').hidden=true;
