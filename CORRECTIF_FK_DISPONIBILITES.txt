@@ -1,0 +1,13 @@
+CORRECTIF ERREUR availability_user_id_fkey
+
+L'erreur venait d'un ancien UUID Fabien codé en dur dans l'application.
+La table availability référence team_members(user_id) : cet ancien UUID
+n'existait plus dans team_members, donc Supabase refusait l'enregistrement.
+
+Cette version retrouve automatiquement le vrai UUID du profil dont le nom
+est Fabien dans team_members et utilise cet UUID pour enregistrer la journée.
+
+AUCUNE nouvelle table ni aucun nouveau SQL Supabase ne sont nécessaires.
+Conserve les policies du mode équipe ouverte déjà exécutées.
+Après remplacement des fichiers GitHub et reconstruction de l'APK,
+connecte-toi avec le profil Fabien existant.

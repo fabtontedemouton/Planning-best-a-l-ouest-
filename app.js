@@ -2,8 +2,15 @@
 const C = window.FAB_CONFIG;
 // Compte administrateur : Fabien. Les disponibilités affichées sur le calendrier commun
 // sont celles de Fabien, afin que l'équipe voie immédiatement ses créneaux libres.
-const FAB_ADMIN_ID = 'bf1668e5-9738-4092-827e-2dd0f731daaf';
+// Résout le véritable UUID du profil Fabien dans team_members.
+// Ne jamais utiliser un ancien UUID fixe : availability.user_id référence team_members.
 let db, me, myProfile=null, isFabienAdmin=false, members=[], availability=[], jobs=[], participants=[], dayNotes=[], monthOffset=0, selectedDay=null, channel=null;
+function fabienUserId() {
+  const found=members.find(x=>(x.display_name||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien');
+  if(found) return found.user_id;
+  if((myProfile?.display_name||'').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='fabien') return me?.id||myProfile.user_id;
+  return null;
+}
 // Suivi des invitations déjà vues : initialisé avant le premier refresh().
 let invitesLoadedOnce=false;
 let seenInviteIds=new Set();
@@ -212,7 +219,7 @@ function render() {
     pendingCard.setAttribute('aria-label',pending+' invitation(s) à voir');
   }
   const day=dateISO(today());
-  $('statfree').textContent=['available','limited'].includes(dayStatus(FAB_ADMIN_ID,day))?'1':'0';
+  $('statfree').textContent=['available','limited'].includes(dayStatus(fabienUserId(),day))?'1':'0';
 }
 
 function drawCalendar() {
@@ -253,7 +260,7 @@ function drawCalendar() {
 
     // Le calendrier partagé montre toujours les disponibilités de Fabien,
     // qui sont la référence de planification pour les collègues.
-    const status=dayStatus(FAB_ADMIN_ID,iso);
+    const status=dayStatus(fabienUserId(),iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -263,7 +270,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,FAB_ADMIN_ID);
+      label.textContent=dayLimitLetter(iso,fabienUserId());
       el.append(label);
     }
 
@@ -305,12 +312,14 @@ async function setDayStatus(choice) {
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const previous=availability.findIndex(a=>a.user_id===FAB_ADMIN_ID&&a.day===selectedDay);
-  const optimistic={user_id:FAB_ADMIN_ID,day:selectedDay,status,note};
+  const targetUserId=fabienUserId();
+  if(!targetUserId) return toast('Le profil Fabien est introuvable dans l’équipe. Reconnecte-toi avec ton profil Fabien.');
+  const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
+  const optimistic={user_id:targetUserId,day:selectedDay,status,note};
   if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
   drawCalendar(); // mise à jour visuelle immédiate, sans changer de page
   const {error}=await db.from('availability').upsert(optimistic,{onConflict:'user_id,day'});
-  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===FAB_ADMIN_ID&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
+  if(error){ if(previous>=0)availability.splice(previous,1); else availability=availability.filter(a=>!(a.user_id===targetUserId&&a.day===selectedDay)); await refresh(); return toast('Disponibilité non enregistrée : '+error.message); }
   $('dayActionMenu').hidden=true;
   toast('Couleur de la journée mise à jour');
   await refresh();
