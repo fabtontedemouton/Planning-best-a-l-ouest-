@@ -253,7 +253,7 @@ function drawCalendar() {
 
     // Le calendrier partagé montre toujours les disponibilités de Fabien,
     // qui sont la référence de planification pour les collègues.
-    const status=dayStatus(me?.id,iso);
+    const status=dayStatus(availabilityTargetId||me?.id,iso);
     el.classList.add('focus-'+status);
     if(status==='busy') {
       const label=document.createElement('div');
@@ -263,7 +263,7 @@ function drawCalendar() {
     } else if(status==='limited') {
       const label=document.createElement('div');
       label.className='day-limit';
-      label.textContent=dayLimitLetter(iso,me?.id);
+      label.textContent=dayLimitLetter(iso,availabilityTargetId||me?.id);
       el.append(label);
     }
 
@@ -315,7 +315,7 @@ function openDayActions(day) {
   }
   const targetSelect=$('availabilityTargetSelect');
   targetSelect.innerHTML=members.map(m=>`<option value="${esc(m.user_id)}" ${m.user_id===me?.id?'selected':''}>${esc(m.display_name)}</option>`).join('');
-  targetSelect.onchange=()=>{availabilityTargetId=targetSelect.value;};
+  targetSelect.onchange=()=>{availabilityTargetId=targetSelect.value;drawCalendar();};
   document.querySelectorAll('[data-daystatus]').forEach(b=>{b.hidden=false;});
   $('dayActionMenu').hidden=false;
   $('mainMenu').hidden=true;
@@ -328,8 +328,8 @@ async function setDayStatus(choice) {
   if(!selectedDay)return;
   const status=choice.startsWith('limited')?'limited':choice;
   const note=choice==='limitedS'?'S':choice==='limitedM'?'M':'';
-  const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
   const targetUserId=availabilityTargetId||me.id;
+  const previous=availability.findIndex(a=>a.user_id===targetUserId&&a.day===selectedDay);
   if(!members.some(m=>m.user_id===targetUserId)) return toast('Membre introuvable.');
   const optimistic={user_id:targetUserId,day:selectedDay,status,note};
   if(previous>=0)availability[previous]=optimistic; else availability.push(optimistic);
